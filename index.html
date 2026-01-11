@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Dompet Sehputra</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef9f6; /* abu muda - toska segar */
+    --card:#ffffff;
+    --text:#08332b;
+    --muted:#55646b;
+    --accent:#147a63;
+    --accent-2:#1fb389;
+    --danger:#e05252;
+    --radius:12px;
+    --shadow:0 8px 20px rgba(8,22,18,0.06);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);padding:14px}
+  .wrap{max-width:880px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  h1{margin:0;color:var(--accent);font-size:18px}
+  .controls{display:flex;gap:8px;align-items:center}
+  select,input,button{padding:8px;border-radius:10px;border:1px solid rgba(8,22,18,0.06);background:transparent;font-size:14px}
+  button{background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
+  button.secondary{background:#fff;color:var(--accent);border:1px solid rgba(8,22,18,0.06)}
+  .layout{display:grid;grid-template-columns:1fr 320px;gap:12px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}
+  .summary{display:flex;flex-direction:column;gap:8px}
+  .balance{display:flex;flex-direction:column}
+  .balance .amount{font-size:22px;font-weight:700;color:var(--accent)}
+  .balance .words{font-size:12px;color:var(--muted)}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:linear-gradient(180deg,#f6fffb,#f0fff7);padding:8px;border-radius:10px;min-width:120px;border:1px solid rgba(8,22,18,0.03);font-size:13px}
+  .form-grid{display:grid;grid-template-columns:120px 1fr 120px 90px;gap:8px;margin-top:10px}
+  @media(max-width:700px){.form-grid{grid-template-columns:1fr}}
+  .form-actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  thead th{background:#f3fffb;padding:8px;text-align:left;color:var(--muted);font-size:13px}
+  td{padding:8px;border-bottom:1px solid rgba(8,22,18,0.03)}
+  .income{color:#0b8a5f}
+  .expense{color:var(--danger)}
+  .tbl-actions{display:flex;gap:8px;justify-content:flex-end}
+  .btn-edit{background:#fff;border:1px solid rgba(8,22,18,0.06);color:var(--accent);padding:6px;border-radius:8px;cursor:pointer}
+  .btn-del{background:var(--danger);color:#fff;padding:6px;border-radius:8px;border:0;cursor:pointer}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  @media(max-width:800px){.charts{grid-template-columns:1fr}}
+  .small{font-size:12px;color:var(--muted)}
+  .sidebar .card{position:sticky;top:14px}
+  .backup-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  footer{margin-top:12px;text-align:center;color:var(--muted);font-size:12px}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;background:#111;color:#fff;padding:8px 12px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+  .toast.show{opacity:1;pointer-events:auto}
+  /* smaller touch targets on mobile */
+  @media(max-width:420px){
+    h1{font-size:16px}
+    .balance .amount{font-size:20px}
+    input, select, button{font-size:13px;padding:8px}
+    thead th, td{font-size:12px;padding:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>💼 Dompet Sehputra</h1>
+    <div class="controls">
+      <label class="small">Bulan</label>
+      <select id="monthSelect"></select>
+      <button id="exportAllTop" class="secondary">💾 Backup</button>
+      <input type="file" id="importAllFile" accept="application/json" style="display:none">
+      <button id="importAllTop" class="secondary">📂 Restore</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- MAIN -->
+    <main>
+      <div class="card">
+        <div class="summary">
+          <div class="balance">
+            <div class="small">Saldo Bulan Ini</div>
+            <div class="amount" id="saldoText">Rp 0</div>
+            <div class="words" id="saldoWords">nol rupiah</div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <div class="stat"><div class="small">Pemasukan</div><div id="inText" style="font-weight:700">Rp 0</div></div>
+            <div class="stat"><div class="small">Pengeluaran</div><div id="outText" style="font-weight:700">Rp 0</div></div>
+            <div class="stat"><div class="small">Transaksi</div><div id="txCount" style="font-weight:700">0</div></div>
+          </div>
+        </div>
+
+        <div class="small" style="margin-top:10px">Tambah transaksi cepat</div>
+        <div class="card" style="margin-top:8px;padding:10px">
+          <div class="form-grid">
+            <input type="date" id="txDate" />
+            <input type="text" id="txNote" placeholder="Keterangan (mis: Jual panen)" />
+            <input type="text" id="txAmount" placeholder="Jumlah (Rp)" />
+            <select id="txType"><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select>
+          </div>
+          <div class="form-actions">
+            <button id="addBtn">Tambah</button>
+            <button id="clearBtn" class="secondary">Bersihkan</button>
+            <div style="margin-left:auto" class="small" id="liveTerbilang">—</div>
+          </div>
+        </div>
+
+        <table aria-label="Daftar transaksi">
+          <thead>
+            <tr><th style="width:110px">Tanggal</th><th>Keterangan</th><th style="width:120px">Jenis</th><th style="width:140px;text-align:right">Jumlah</th><th style="width:90px"></th></tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+
+        <div class="charts">
+          <div class="card">
+            <div class="small">Perbandingan Bulan Aktif</div>
+            <canvas id="pieChart" height="180"></canvas>
+          </div>
+          <div class="card">
+            <div class="small">Pemasukan & Pengeluaran — 12 Bulan</div>
+            <canvas id="barChart" height="180"></canvas>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Ringkasan Cepat</div>
+          <div class="small" id="sidebarMonth">—</div>
+        </div>
+        <div style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="small">Saldo Awal</div><div id="startBalance">Rp 0</div></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="small">Pemasukan</div><div id="sideIn">Rp 0</div></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px"><div class="small">Pengeluaran</div><div id="sideOut">Rp 0</div></div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid rgba(8,22,18,0.03);font-weight:700"><div class="small">Saldo Akhir</div><div id="sideEnd">Rp 0</div></div>
+        </div>
+
+        <div style="margin-top:10px">
+          <div class="small">Operasi Bulan</div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="exportMonth" class="secondary">📤 Ekspor Bulan</button>
+            <button id="resetMonth" class="secondary">✖ Reset</button>
+          </div>
+
+          <div style="margin-top:10px">
+            <div class="small">Backup / Restore penuh</div>
+            <div class="backup-row">
+              <button id="exportAllBtn" class="secondary">💾 Ekspor Semua</button>
+              <button id="importAllBtn" class="secondary">📂 Impor Semua</button>
+              <input type="file" id="fileAll" accept="application/json" style="display:none">
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;color:var(--muted);font-size:12px">Tip: Simpan file backup (.json) ke Google Drive atau Telegram untuk keamanan saat bersihkan data browser.</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>Dompet Sehputra • Tema abu muda-toska • Mobile friendly • Ekspor/Impor JSON</footer>
+</div>
+
+<div class="toast" id="toast">Pesan</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // ---------- util ----------
+  const toastEl = document.getElementById('toast');
+  function showToast(msg,t=2000){ toastEl.textContent=msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'),t); }
+  function uid(){ return 'id'+Math.random().toString(36).slice(2,9); }
+  const LS = 'dompet_sehputra_v1';
+
+  function formatRp(n){
+    if(isNaN(n) || n===null) n=0;
+    return 'Rp ' + Number(n).toLocaleString('id-ID');
+  }
+
+  function terbilang(n){
+    n = Math.floor(Math.abs(Number(n) || 0));
+    if(n===0) return 'nol rupiah';
+    const satu = ['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
+    function inWords(x){
+      if(x<12) return satu[x];
+      if(x<20) return inWords(x-10)+' belas';
+      if(x<100) return inWords(Math.floor(x/10))+' puluh'+(x%10? ' '+inWords(x%10):'');
+      if(x<200) return 'seratus'+(x-100? ' '+inWords(x-100):'');
+      if(x<1000) return inWords(Math.floor(x/100))+' ratus'+(x%100? ' '+inWords(x%100):'');
+      if(x<2000) return 'seribu'+(x-1000? ' '+inWords(x-1000):'');
+      if(x<1000000) return inWords(Math.floor(x/1000))+' ribu'+(x%1000? ' '+inWords(x%1000):'');
+      if(x<1000000000) return inWords(Math.floor(x/1000000))+' juta'+(x%1000000? ' '+inWords(x%1000000):'');
+      return x.toString();
+    }
+    return (inWords(n) + ' rupiah').replace(/\s+/g,' ').trim();
+  }
+
+  // ---------- state ----------
+  let state = { year:null, month:null, finance:{} }; // finance keyed 'YYYY-MM' => {start:0, entries:[]}
+  function saveState(){ localStorage.setItem(LS, JSON.stringify(state)); }
+  function loadState(){
+    const raw = localStorage.getItem(LS);
+    if(raw){
+      try{ state = JSON.parse(raw); } catch(e){ console.warn(e); state = {year:null, month:null, finance:{}}; }
+    } else {
+      const now = new Date();
+      state.year = now.getFullYear(); state.month = now.getMonth(); state.finance = {}; saveState();
+    }
+  }
+
+  // ---------- refs ----------
+  const monthSelect = document.getElementById('monthSelect');
+  const saldoText = document.getElementById('saldoText'), saldoWords = document.getElementById('saldoWords');
+  const inText = document.getElementById('inText'), outText = document.getElementById('outText'), txCount = document.getElementById('txCount');
+  const txDate = document.getElementById('txDate'), txNote = document.getElementById('txNote'), txAmount = document.getElementById('txAmount'), txType = document.getElementById('txType');
+  const addBtn = document.getElementById('addBtn'), clearBtn = document.getElementById('clearBtn');
+  const txBody = document.getElementById('txBody');
+  const pieCanvas = document.getElementById('pieChart'), barCanvas = document.getElementById('barChart');
+  const liveTerbilang = document.getElementById('liveTerbilang');
+  const sidebarMonth = document.getElementById('sidebarMonth');
+  const startBalanceEl = document.getElementById('startBalance'), sideIn = document.getElementById('sideIn'), sideOut = document.getElementById('sideOut'), sideEnd = document.getElementById('sideEnd');
+  const exportMonth = document.getElementById('exportMonth'), resetMonth = document.getElementById('resetMonth');
+  const exportAllBtn = document.getElementById('exportAllBtn'), importAllBtn = document.getElementById('importAllBtn'), fileAll = document.getElementById('fileAll');
+  const exportAllTop = document.getElementById('exportAllTop'), importAllTop = document.getElementById('importAllTop'), importAllFile = document.getElementById('importAllFile');
+
+  let pieChart = null, barChart = null;
+
+  // ---------- helpers ----------
+  function monthKey(y,m){ return `${y}-${String(m+1).padStart(2,'0')}`; }
+  function ensureMonth(y,m){
+    const key = monthKey(y,m);
+    if(!state.finance[key]) state.finance[key] = { start:0, entries:[] };
+    return state.finance[key];
+  }
+
+  function populateMonthSelect(){
+    monthSelect.innerHTML=''; const now=new Date();
+    for(let i=0;i<18;i++){
+      const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+      const opt = document.createElement('option');
+      opt.value = `${d.getFullYear()}-${d.getMonth()}`;
+      opt.textContent = `${['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][d.getMonth()]} ${d.getFullYear()}`;
+      monthSelect.appendChild(opt);
+    }
+    const sel = `${state.year}-${state.month}`;
+    if([...monthSelect.options].some(o=>o.value===sel)) monthSelect.value = sel; else monthSelect.selectedIndex = 0;
+    updateSidebarMonthLabel();
+  }
+  function updateSidebarMonthLabel(){ const [y,m]=monthSelect.value.split('-').map(Number); sidebarMonth.textContent = `${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][m]} ${y}`; }
+
+  function renderFinance(){
+    const [y,m] = monthSelect.value.split('-').map(Number);
+    const fin = ensureMonth(y,m);
+    const inSum = (fin.entries||[]).filter(e=>e.type==='in').reduce((s,e)=>s+Number(e.amount),0);
+    const outSum = (fin.entries||[]).filter(e=>e.type==='out').reduce((s,e)=>s+Number(e.amount),0);
+    const start = Number(fin.start||0);
+    const end = start + inSum - outSum;
+
+    inText.textContent = formatRp(inSum);
+    outText.textContent = formatRp(outSum);
+    txCount.textContent = (fin.entries||[]).length;
+    saldoText.textContent = formatRp(end);
+    saldoWords.textContent = terbilang(end);
+
+    startBalanceEl.textContent = formatRp(start);
+    sideIn.textContent = formatRp(inSum);
+    sideOut.textContent = formatRp(outSum);
+    sideEnd.textContent = formatRp(end);
+
+    txBody.innerHTML = '';
+    (fin.entries||[]).slice().reverse().forEach((e, idxRev)=>{
+      const idx = (fin.entries.length - 1) - idxRev;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${e.date}</td>
+        <td>${e.note||''}</td>
+        <td style="color:${e.type==='in' ? '#0b8a5f' : '#e05252'}">${e.type==='in'?'Pemasukan':'Pengeluaran'}</td>
+        <td style="text-align:right">${formatRp(e.amount)}</td>
+        <td style="text-align:right">
+          <div class="tbl-actions">
+            <button class="btn-edit" data-idx="${idx}">Edit</button>
+            <button class="btn-del" data-idx="${idx}">Hapus</button>
+          </div>
+        </td>
+      `;
+      txBody.appendChild(tr);
+    });
+
+    txBody.querySelectorAll('.btn-del').forEach(b=>{ b.onclick = ()=>{ const idx=Number(b.dataset.idx); if(!confirm('Hapus entri ini?')) return; fin.entries.splice(idx,1); saveState(); renderFinance(); showToast('Entri dihapus'); }; });
+    txBody.querySelectorAll('.btn-edit').forEach(b=>{ b.onclick = ()=>{ const idx=Number(b.dataset.idx); const e=fin.entries[idx]; if(!e) return; txDate.value=e.date; txNote.value=e.note||''; txAmount.value=Number(e.amount).toLocaleString('id-ID'); txType.value=e.type; addBtn.textContent='Simpan Perubahan'; addBtn.dataset.editIdx = idx; window.scrollTo({top:0,behavior:'smooth'}); }; });
+
+    const pieData = [inSum, outSum];
+    if(pieChart){ pieChart.data.datasets[0].data = pieData; pieChart.update(); } else {
+      pieChart = new Chart(pieCanvas, { type:'pie', data:{ labels:['Pemasukan','Pengeluaran'], datasets:[{ data:pieData, backgroundColor:['#16a085','#e05252'] }] }, options:{ responsive:true, plugins:{legend:{position:'bottom'}} } });
+    }
+
+    const now = new Date();
+    const months = [];
+    for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(), now.getMonth()-i,1); months.push({y:d.getFullYear(),m:d.getMonth()}); }
+    const labels = months.map(x=>`${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][x.m]} ${x.y}`);
+    const incomeSeries = months.map(x=>{ const f=state.finance[monthKey(x.y,x.m)]||{entries:[]}; return (f.entries||[]).filter(e=>e.type==='in').reduce((s,e)=>s+Number(e.amount),0); });
+    const expenseSeries = months.map(x=>{ const f=state.finance[monthKey(x.y,x.m)]||{entries:[]}; return (f.entries||[]).filter(e=>e.type==='out').reduce((s,e)=>s+Number(e.amount),0); });
+
+    if(barChart){ barChart.data.labels = labels; barChart.data.datasets[0].data = incomeSeries; barChart.data.datasets[1].data = expenseSeries; barChart.update(); }
+    else {
+      barChart = new Chart(barCanvas, { type:'bar', data:{ labels, datasets:[ { label:'Pemasukan', data:incomeSeries, backgroundColor:'#16a085' }, { label:'Pengeluaran', data:expenseSeries, backgroundColor:'#e05252' } ] }, options:{ responsive:true, plugins:{legend:{position:'bottom'}}, scales:{ y:{ ticks:{callback: v=> formatRp(v) } } } } });
+    }
+  }
+
+  // ---------- events ----------
+  function setToday(){ txDate.value = new Date().toISOString().split('T')[0]; }
+  addBtn.onclick = ()=>{
+    const date = txDate.value; const note = txNote.value.trim();
+    const amountRaw = txAmount.value.replace(/[^\d]/g,''); const amount = Number(amountRaw)||0;
+    const type = txType.value;
+    if(!date || amount<=0){ showToast('Isi tanggal & jumlah valid'); return; }
+    const [y,m] = monthSelect.value.split('-').map(Number); const fin = ensureMonth(y,m);
+    if(addBtn.dataset.editIdx){
+      const idx = Number(addBtn.dataset.editIdx);
+      fin.entries[idx] = { ...(fin.entries[idx]||{}), date, note, amount, type, id: fin.entries[idx]?.id || uid() };
+      delete addBtn.dataset.editIdx; addBtn.textContent='Tambah'; showToast('Perubahan disimpan');
+    } else {
+      fin.entries.push({ id: uid(), date, note, amount, type }); showToast('Transaksi ditambahkan');
+    }
+    saveState(); renderFinance();
+    txNote.value=''; txAmount.value=''; txType.value='in'; setToday();
+  };
+
+  clearBtn.onclick = ()=>{ txNote.value=''; txAmount.value=''; txType.value='in'; setToday(); addBtn.textContent='Tambah'; delete addBtn.dataset.editIdx; showToast('Form dibersihkan'); };
+
+  txAmount.addEventListener('input', ()=>{
+    const raw = txAmount.value.replace(/[^\d]/g,'');
+    if(raw===''){ liveTerbilang.textContent='—'; txAmount.value=''; return; }
+    const num = Number(raw);
+    txAmount.value = num.toLocaleString('id-ID');
+    liveTerbilang.textContent = terbilang(num);
+  });
+
+  monthSelect.onchange = ()=>{ updateSidebarMonthLabel(); renderFinance(); };
+
+  exportMonth.onclick = ()=>{ const [y,m]=monthSelect.value.split('-').map(Number); const key = monthKey(y,m); const fin = ensureMonth(y,m); const blob = new Blob([JSON.stringify({ month:key, finance:fin },null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `finance_${key}.json`; a.click(); URL.revokeObjectURL(a.href); showToast('Data bulan diekspor'); };
+
+  resetMonth.onclick = ()=>{ if(!confirm('Hapus semua entri & saldo awal bulan ini?')) return; const [y,m]=monthSelect.value.split('-').map(Number); state.finance[monthKey(y,m)] = { start:0, entries:[] }; saveState(); renderFinance(); showToast('Bulan direset'); };
+
+  exportAllBtn.onclick = ()=>{ const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `dompet_sehputra_backup.json`; a.click(); URL.revokeObjectURL(a.href); showToast('Backup diunduh'); };
+  exportAllTop.onclick = exportAllBtn.onclick;
+
+  importAllBtn.onclick = ()=> fileAll.click();
+  fileAll.onchange = (ev)=>{ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const imported=JSON.parse(r.result); if(!imported||typeof imported!=='object'||!imported.finance){ showToast('File tidak valid'); return; } if(!confirm('Impor akan mengganti seluruh data saat ini. Lanjutkan?')) return; state = imported; saveState(); populateMonthSelect(); renderFinance(); showToast('Data penuh diimpor'); }catch(e){ console.error(e); showToast('Gagal membaca file'); } }; r.readAsText(f); fileAll.value=''; };
+
+  importAllTop.onclick = ()=> importAllFile.click();
+  importAllFile.onchange = (ev)=>{ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const imported=JSON.parse(r.result); if(!imported){ showToast('File tidak valid'); return; } if(imported.finance && imported.year!==undefined){ if(!confirm('Impor akan mengganti seluruh data saat ini. Lanjutkan?')) return; state = imported; saveState(); populateMonthSelect(); renderFinance(); showToast('Data penuh diimpor'); } else if(imported.month && imported.finance){ state.finance[imported.month] = imported.finance; saveState(); populateMonthSelect(); renderFinance(); showToast('Data bulan diimpor'); } else showToast('Format file tidak dikenali'); }catch(e){ console.error(e); showToast('Gagal membaca file'); } }; r.readAsText(f); importAllFile.value=''; };
+
+  // ---------- init ----------
+  loadState();
+  if(state.year===null){ const now=new Date(); state.year=now.getFullYear(); state.month=now.getMonth(); saveState(); }
+  populateMonthSelect();
+  setToday();
+  renderFinance();
+  setInterval(()=>saveState(),30*1000);
+</script>
+</body>
+</html>
